@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<title>進階：檢索測試</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="page">
+  <a class="top-link" href="index.html">← 返回主畫面</a>
+  <h1>進階：檢索測試</h1>
+  <p class="sub">
+    打一句問題，睇下系統搵到咩。呢頁係檢查書庫質素嘅唯一量尺。<br>
+    「意思相近」係按語意搵，「字面吻合」係按字眼搵，「合併排序」係兩邊夾埋嘅最後結果。
+  </p>
+
+  <div class="card">
+    <input type="text" id="q" placeholder="例如：心衰竭嘅診斷準則" autocomplete="off">
+    <div class="btn-row">
+      <button id="btn-search">搵一搵</button>
+      <button class="ghost" id="btn-folder">開啟資料夾</button>
+    </div>
+  </div>
+
+  <div id="notice" class="notice hidden"></div>
+  <div id="out"></div>
+
+  <details style="margin-top:30px;">
+    <summary>書庫統計</summary>
+    <pre class="text" id="stats">載入中…</pre>
+  </details>
+</div>
+
+<script src="app.js"></script>
+<script>
+(function () {
+  const out = $('#out');
+  const noticeEl = $('#notice');
+
+  function rows(title, items, fmt) {
+    if (!items || !items.length) {
+      return `<h2>${title}</h2><p class="meta">冇命中。</p>`;
+    }
+    return `<h2>${title}（${items.length}）</h2>` + items.map(fmt).join('');
+  }
+
+  async function run() {
+    const q = $('#q').value.trim();
+    if (!q) { notice(noticeEl, 'warn', '請先打一句問題。'); return; }
+    hide(noticeEl);
+    out.innerHTML = '<p class="meta">搵緊…</p>';
+    try {
+      const res = await call('search', q, null, 8);
+      if (!res.ok) { notice(noticeEl, 'error', escapeHtml(res.error)); out.innerHTML = ''; return; }
+      const r = res.result || {};
+
+      if (!r.found) {
+        out.innerHTML = '<div class="notice warn">' + escapeHtml(r.note || '搵唔到。') + '</div>';
+        return;
+      }
+
+      let html = '';
+
+      html += rows('合併排序（最終結果）', r.hits, h => `
+        <div class="card">
+          <div class="meta">
+            <span class="pill">第 ${r.hits.indexOf(h) + 1} 位</span>
+            <span class="pill">分數 ${h.score}</span>
+            ${h.both_routes ? '<span class="pill hit">兩邊都中</span>' : ''}
+            ${h.has_table ? '<span class="pill table">含表格</span>' : ''}
+          </div>
+          <div class="meta">${escapeHtml(h.citation)}</div>
+          <div class="meta" style="white-space:pre-wrap;">${escapeHtml(h.text.slice(0, 400))}…</div>
+        </div>`);
+
+      html += rows('意思相近（語意）', res.vector_route, x => `
+        <div class="card">
+          <div class="meta">第 ${x.rank} 位 · 分數 ${x.score}</div>
+          <div class="meta">${escapeHtml(x.passage_id)}</div>
+        </div>`);
+
+      html += rows('字面吻合（關鍵字）', res.keyword_route, x => `
+        <div class="card">
+          <div class="meta">第 ${x.rank} 位 · 命中 ${x.hits} 個詞</div>
+          <div class="meta">${escapeHtml(x.passage_id)}</div>
+        </div>`);
+
+      html += rows('完整原文（會餵俾導師做總結／翻譯）', r.sections, s => `
+        <div class="card">
+          <div class="title">${escapeHtml(s.title)}</div>
+          <div class="meta">${escapeHtml(s.citation)} · ${s.chars.toLocaleString()} 字
+            ${s.tables ? ' · ' + s.tables + ' 個表格' : ''}</div>
+          <details><summary>睇原文</summary>
+            <pre class="text">${escapeHtml(s.text)}</pre>
+          </details>
+        </div>`);
+
+      out.innerHTML = html;
+    } catch (err) {
+      notice(noticeEl, 'error', escapeHtml(err.message));
+      out.innerHTML = '';
+    }
+  }
+
+  $('#btn-search').addEventListener('click', run);
+  $('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+
+  $('#btn-folder').addEventListener('click', async () => {
+    const res = await call('open_folder', null);
+    if (!res.ok) notice(noticeEl, 'error', escapeHtml(res.error));
+  });
+
+  (async () => {
+    try {
+      const st = await call('get_stats');
+      $('#stats').textContent = [
+        '書本：' + st.books + '（可用 ' + st.books_ready + '）',
+        '節：' + st.sections.toLocaleString(),
+        '內容段落：' + st.passages.toLocaleString(),
+        '字數：' + st.chars.toLocaleString(),
+        '資料庫大細：' + st.db_size,
+        '語言模型：' + st.model,
+        '資料位置：' + st.home,
+        '到期複習：' + st.due_reviews,
+      ].join('\n');
+    } catch (err) { $('#stats').textContent = err.message; }
+  })();
+})();
+</script>
+</body>
+</html>

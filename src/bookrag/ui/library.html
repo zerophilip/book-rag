@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<title>書庫</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="page">
+  <a class="top-link" href="index.html">← 返回主畫面</a>
+  <h1>我的書庫</h1>
+  <p class="sub" id="summary">載入中…</p>
+
+  <div id="notice" class="notice hidden"></div>
+  <div id="list"></div>
+</div>
+
+<script src="app.js"></script>
+<script>
+(function () {
+  const listEl = $('#list');
+  const noticeEl = $('#notice');
+
+  async function refresh() {
+    try {
+      const res = await call('list_books');
+      if (!res.ok) { notice(noticeEl, 'error', escapeHtml(res.error)); return; }
+      const books = res.books || [];
+      $('#summary').textContent = books.length
+        ? '一共 ' + books.length + ' 本書。'
+        : '書庫仲未有書。返回主畫面撳「加入書本」。';
+
+      if (!books.length) {
+        listEl.innerHTML = '<div class="notice">書庫係空嘅。</div>';
+        return;
+      }
+
+      listEl.innerHTML = books.map(b => `
+        <div class="card" data-id="${escapeHtml(b.book_id)}">
+          <div class="title">${escapeHtml(b.title)}</div>
+          <div class="meta">${escapeHtml(bookLine(b))}</div>
+          <div class="meta ${b.status === 'ready' ? 'status-ready' : (b.status === 'failed' ? 'status-failed' : '')}">
+            ${escapeHtml(b.status_label || '')}
+          </div>
+          ${b.error ? `<div class="notice error">${escapeHtml(b.error)}</div>` : ''}
+          <div class="card-actions">
+            <button class="small" data-act="open">查看</button>
+            <button class="small ghost" data-act="reindex">重新整理</button>
+            <button class="small danger" data-act="remove">移除</button>
+          </div>
+        </div>`).join('');
+    } catch (err) {
+      notice(noticeEl, 'error', escapeHtml(err.message));
+    }
+  }
+
+  listEl.addEventListener('click', async (ev) => {
+    const btn = ev.target.closest('button[data-act]');
+    if (!btn) return;
+    const card = btn.closest('.card');
+    const id = card.dataset.id;
+    const title = card.querySelector('.title').textContent;
+    const act = btn.dataset.act;
+
+    if (act === 'open') { go('book.html', { book_id: id }); return; }
+
+    if (act === 'reindex') {
+      const yes = await confirmBox('重新整理《' + title + '》？',
+        '<p>會重新讀一次書本內容，可能需要幾分鐘。</p>', '開始整理');
+      if (!yes) return;
+      const res = await call('reindex_book', id);
+      if (!res.ok) { notice(noticeEl, 'error', escapeHtml(res.error)); return; }
+      notice(noticeEl, 'ok', '已經開始重新整理，可以返回主畫面睇進度。');
+      setTimeout(refresh, 1500);
+      return;
+    }
+
+    if (act === 'remove') {
+      const yes = await confirmBox('確定要移除《' + title + '》嗎？',
+        '<p>書本內容會由你部電腦刪除，冇得復原。</p>', '確定移除');
+      if (!yes) return;
+      const res = await call('remove_book', id);
+      if (!res.ok) { notice(noticeEl, 'error', escapeHtml(res.error)); return; }
+      notice(noticeEl, 'ok', '已移除《' + escapeHtml(title) + '》。');
+      refresh();
+    }
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>

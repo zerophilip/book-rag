@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bookrag"
+version = "1.0.0"
+description = "智能書庫 — 上傳書本、混合檢索、開放 MCP 接入任何 AI 助手（零雲端、零 LLM）"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+authors = [{ name = "Philip Cheung" }]
+
+# ⚠️ 呢份清單刻意保持精簡。唔准加：torch / transformers / langchain /
+#    llama-index / chromadb / lancedb / ollama / docker / node / Rust /
+#    FastAPI / uvicorn / python-multipart（因為用 pywebview js_api，冇 HTTP）。
+dependencies = [
+  "pywebview>=6.2",        # 桌面窗口（用系統 WebView，唔捆綁瀏覽器）
+  "fastembed>=0.9",        # 嵌入（CPU / onnxruntime）
+  "numpy>=2",              # 向量運算
+  "mcp>=1.0",              # MCP server（stdio）
+  "pymupdf>=1.24",         # PDF
+  "pymupdf4llm>=0.0.17",   # PDF → markdown
+  "beautifulsoup4>=4.12",  # EPUB / HTML
+  "lxml>=5",               # 快啲嘅 HTML parser
+]
+
+[project.optional-dependencies]
+# 只有開發者打包時要
+build = ["pyinstaller>=6.0"]
+
+[project.scripts]
+bookrag = "bookrag.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bookrag"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/bookrag", "scripts", "tests", "README.md", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

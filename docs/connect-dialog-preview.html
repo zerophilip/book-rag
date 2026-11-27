@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<title>智能書庫 — 「連接 AI 助手」彈窗預覽</title>
+<link rel="stylesheet" href="../src/bookrag/ui/app.css">
+<style>
+  .note { background:#eaf1fb; border:1px solid #1558b0; border-radius:14px;
+           padding:16px 18px; margin:22px 0; }
+  .fake-overlay { position:static; display:flex; background:rgba(12,18,26,.06);
+                    border:1px dashed #d5dae0; border-radius:18px; padding:28px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>「連接 AI 助手」彈窗預覽</h1>
+  <p class="sub">呢個係 app 入面撳「連接 AI 助手」之後實際會出嘅內容。
+     下面嗰段文字係由 <code>mcpconfig.connection_guide()</code> 即時產生 ——
+     <b>唔會寫入任何 AI 嘅設定檔</b>，只係俾你複製。</p>
+
+  <div class="note">
+    <b>對比舊做法：</b>以前係「接駁 WorkBuddy」——撳一下就直接改
+    <code>~/.workbuddy-ai/mcp.json</code>，綁死一個客戶端。<br>
+    <b>而家：</b>只出一段文字 + JSON，複製俾 WorkBuddy、Claude Desktop、Cursor、
+    Cline……任何支援 MCP 嘅助手都用得。
+  </div>
+
+  <h2>彈窗內容（實際文字）</h2>
+  <div class="fake-overlay">
+    <div class="dialog">
+      <div class="icon">🔗</div>
+      <h2>連接 AI 助手</h2>
+      <p>下面呢段文字可以直接複製俾任何支援 MCP 嘅 AI 助手
+        （WorkBuddy、Claude、Cursor…）。佢睇完就會知道點樣接上呢個書庫。</p>
+      <pre class="text">請幫我連接「智能書庫」呢個本機 MCP 伺服器。
+
+【係咩嚟】
+「智能書庫」係一個喺我自己部電腦度跑嘅本機程式，用 stdio 傳輸。
+佢負責檢索我書庫入面嘅書本原文，**唔會生成答案** —— 生成答案、出題、
+批改、總結全部由你（AI 助手）做。
+佢提供呢 9 個工具：
+  list_books / search_book / list_sections / read_section / high_yield / question_sources / answer_key / record_progress / due_review
+
+【點接】
+喺你嘅 MCP 客戶端設定檔（例如 claude_desktop_config.json、mcp.json，
+或者任何支援 MCP 嘅工具嘅設定）加入以下 server：
+
+{
+  &quot;mcpServers&quot;: {
+    &quot;smart-library&quot;: {
+      &quot;command&quot;: &quot;/Users/philipcheung/Documents/projects/book-rag/.venv/bin/python&quot;,
+      &quot;args&quot;: [
+        &quot;-m&quot;,
+        &quot;bookrag&quot;,
+        &quot;mcp&quot;
+      ]
+    }
+  }
+}
+
+【注意】
+1. transport 係 stdio —— 唔需要 URL、唔需要 token、唔需要開 port。
+2. command 一定要用上面嗰個**絕對路徑**，唔可以只寫程式名。
+3. 加完之後要重啟／重新載入 MCP 連線，新 server 先會生效。
+4. 連上之後，用 search_book 搵書入面嘅內容。
+   所有事實都要由工具回傳嘅原文得出，並且附上 citation。
+   搵唔到就照直講「書入面搵唔到」，唔准用自己嘅知識補。
+   藥名、劑量、數字、分期必須逐字引用原文，唔准改寫。
+</pre>
+      <div class="btn-row">
+        <button>複製完整說明</button>
+        <button class="ghost">只複製設定</button>
+        <button class="ghost">知道</button>
+      </div>
+      <p class="meta" style="margin-top:14px;">✓ 已經複製。貼去你嘅 AI 助手就得。</p>
+    </div>
+  </div>
+
+  <h2>「只複製設定」會複製到嘅 JSON</h2>
+  <pre class="text">{
+  &quot;mcpServers&quot;: {
+    &quot;smart-library&quot;: {
+      &quot;command&quot;: &quot;/Users/philipcheung/Documents/projects/book-rag/.venv/bin/python&quot;,
+      &quot;args&quot;: [
+        &quot;-m&quot;,
+        &quot;bookrag&quot;,
+        &quot;mcp&quot;
+      ]
+    }
+  }
+}</pre>
+
+  <h2>主畫面按鈕</h2>
+  <div class="btn-row">
+    <button class="ghost">查看書庫</button>
+    <button class="ghost">連接 AI 助手</button>
+    <button class="ghost">進階</button>
+  </div>
+</div>
+</body>
+</html>

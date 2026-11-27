@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<title>BookRAG 介面預覽</title>
+<!-- 用返 app 嘅真 CSS，所以呢個預覽同實際介面一致 -->
+<link rel="stylesheet" href="../src/bookrag/ui/app.css">
+<style>
+  body { background: #e9edf2; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+  .lead { background:#fff; border-radius:14px; padding:20px 24px; margin-bottom:26px;
+          border:1px solid var(--line); }
+  .lead h1 { margin:0 0 8px; }
+  .lead p { margin:0; color:var(--text-soft); }
+  .screen { background:var(--card); border:1px solid var(--line); border-radius:18px;
+            padding:26px 26px 30px; margin-bottom:26px; box-shadow:var(--shadow); }
+  .screen > h2 { margin:0 0 4px; font-size:22px; }
+  .screen > .cap { color:var(--text-soft); margin:0 0 20px; font-size:16px; }
+  .tag { display:inline-block; font-size:14px; padding:2px 10px; border-radius:999px;
+         background:#eaf1fb; color:var(--primary); border:1px solid var(--primary);
+         margin-left:8px; vertical-align:middle; }
+  .fake-frame { border:2px dashed var(--line); border-radius:14px; padding:22px;
+                background:#fbfcfd; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="lead">
+    <h1>BookRAG 介面預覽</h1>
+    <p>呢頁用返 app 嘅真 CSS（<code>src/bookrag/ui/app.css</code>），配假資料砌出四個畫面，
+       方便你唔開 app 都睇得到實際觀感。<b>唔係實際運作畫面</b> —— 真介面由 pywebview 載入，
+       資料係即時由書庫讀出。</p>
+  </div>
+
+  <!-- ═══ 主畫面 ═══ -->
+  <div class="screen">
+    <h2>1. 主畫面 <span class="tag">一屏一件事</span></h2>
+    <p class="cap">開 app 就見到。只有一個大掣 + 三個次級掣。冇選單列、冇分頁籤、冇側邊欄。</p>
+    <div class="fake-frame">
+      <h1>智能書庫</h1>
+      <p class="sub">加入你嘅書本，之後就可以直接問書入面嘅內容。</p>
+
+      <button class="big-drop">
+        <span class="plus">＋</span>
+        <span>加入書本</span>
+        <span class="hint">PDF · EPUB · MOBI · 文字檔</span>
+      </button>
+
+      <p class="sub" style="margin-top:22px;">已經收錄 5 本書（1,284 節 · 3,942,110 字）</p>
+
+      <div class="btn-row">
+        <button class="ghost">查看書庫</button>
+        <button class="ghost">連接 AI 助手</button>
+        <button class="ghost">進階</button>
+      </div>
+
+      <details style="margin-top:26px;">
+        <summary>呢個程式點運作？</summary>
+        <p class="meta">
+          所有書本同資料都只會留喺你自己部電腦，唔會上傳去任何地方。<br>
+          第一次加入書本時需要上網一次（下載一個約 92MB 嘅語言模型），之後就可以完全離線使用。
+        </p>
+      </details>
+    </div>
+  </div>
+
+  <!-- ═══ 進度 ═══ -->
+  <div class="screen">
+    <h2>2. 加入書本時嘅進度畫面 <span class="tag">白話，冇技術詞</span></h2>
+    <p class="cap">大進度條 + 大字百分比 + 白話狀態。唔會出現「chunk」「embedding」「索引」。</p>
+    <div class="fake-frame">
+      <div class="progress-wrap">
+        <h1>正在加入《Harrison's Principles 21e》</h1>
+        <div class="percent">68%</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:68%"></div></div>
+        <div class="stage">正在建立索引…（第 42 節，共 61 節）</div>
+        <p class="meta">預計還要 1 分鐘</p>
+        <div class="btn-row"><button class="ghost">取消</button></div>
+        <p class="meta" style="margin-top:18px;">處理期間可以繼續用其他功能，唔會影響。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 書庫 ═══ -->
+  <div class="screen">
+    <h2>3. 書庫 <span class="tag">卡片式，唔用密密麻麻表格</span></h2>
+    <p class="cap">每本書一張卡：書名 19px、節數、加入日期、狀態、三個大掣。移除要二次確認。</p>
+    <div class="fake-frame">
+      <p class="sub">一共 3 本書。</p>
+
+      <div class="card">
+        <div class="title">Harrison's Principles of Internal Medicine 21e</div>
+        <div class="meta">2,041 節 · 3,120,884 字 · 加入於 2026-10-16</div>
+        <div class="meta status-ready">✓ 可用</div>
+        <div class="card-actions">
+          <button class="small">查看</button>
+          <button class="small ghost">重新整理</button>
+          <button class="small danger">移除</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="title">心臟內科温習筆記</div>
+        <div class="meta">9 節 · 2,046 字 · 加入於 2026-10-16</div>
+        <div class="meta status-ready">✓ 可用</div>
+        <div class="card-actions">
+          <button class="small">查看</button>
+          <button class="small ghost">重新整理</button>
+          <button class="small danger">移除</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="title">掃描版內科學（影印本）</div>
+        <div class="meta">加入於 2026-10-16</div>
+        <div class="meta status-failed">✗ 失敗</div>
+        <div class="notice error">呢個 PDF 係影印本，系統讀唔到文字。要先用 OCR 軟件轉換。</div>
+        <div class="card-actions">
+          <button class="small">查看</button>
+          <button class="small ghost">重新整理</button>
+          <button class="small danger">移除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 進階：檢索測試 ═══ -->
+  <div class="screen">
+    <h2>4. 進階：檢索測試 <span class="tag">收埋，長者唔會誤觸</span></h2>
+    <p class="cap">分開顯示兩條路同合併排序 —— 呢頁係檢查書庫質素嘅唯一量尺。
+       標籤用「意思相近 / 字面吻合 / 合併排序」，唔用技術詞。</p>
+    <div class="fake-frame">
+      <h1>進階：檢索測試</h1>
+      <p class="sub">打一句問題，睇下系統搵到咩。「意思相近」係按語意搵，「字面吻合」係按字眼搵，
+         「合併排序」係兩邊夾埋嘅最後結果。</p>
+
+      <div class="card">
+        <input type="text" value="CHA2DS2-VASc 幾多分要抗凝" readonly>
+        <div class="btn-row">
+          <button>搵一搵</button>
+          <button class="ghost">開啟資料夾</button>
+        </div>
+      </div>
+
+      <h2>合併排序（最終結果）（3）</h2>
+      <div class="card">
+        <div class="meta">
+          <span class="pill">第 1 位</span>
+          <span class="pill">分數 0.03279</span>
+          <span class="pill hit">兩邊都中</span>
+          <span class="pill table">含表格</span>
+        </div>
+        <div class="meta">《心臟內科温習筆記》 心房顫動的抗凝：CHA2DS2-VASc 分數</div>
+        <div class="meta" style="white-space:pre-wrap;">| 項目 | 分數 | | --- | --- | | 充血性心衰竭（C） | 1 | | 高血壓（H） | 1 | …</div>
+      </div>
+
+      <h2>意思相近（語意）（3）</h2>
+      <div class="card"><div class="meta">第 1 位 · 分數 0.6912</div>
+        <div class="meta">心臟內科温習筆記#008#001</div></div>
+      <div class="card"><div class="meta">第 2 位 · 分數 0.6104</div>
+        <div class="meta">心臟內科温習筆記#008#002</div></div>
+
+      <h2>字面吻合（關鍵字）（1）</h2>
+      <div class="card"><div class="meta">第 1 位 · 命中 2 個詞</div>
+        <div class="meta">心臟內科温習筆記#008#001</div></div>
+
+      <details style="margin-top:30px;">
+        <summary>書庫統計</summary>
+        <pre class="text">書本：5（可用 5）
+節：1,284
+內容段落：3,942
+字數：3,120,884
+資料庫大細：118.4 MB
+語言模型：BAAI/bge-small-zh-v1.5
+資料位置：/Users/你/.bookrag
+到期複習：7</pre>
+      </details>
+    </div>
+  </div>
+
+  <!-- ═══ 字級對照 ═══ -->
+  <div class="screen">
+    <h2>5. 長者可用性對照</h2>
+    <p class="cap">比一般桌面應用大一級：內文 17px、按鈕 19px、標題 26px。所有文字對比度 ≥ 4.5:1，唔用淺灰字。</p>
+    <div class="fake-frame">
+      <h1 style="margin-top:0">標題 26px</h1>
+      <h2>小標題 22px</h2>
+      <p>內文 17px —— 呢個係書本內容同說明文字嘅大細。</p>
+      <div class="btn-row" style="margin-top:8px">
+        <button>主按鈕 19px</button>
+        <button class="ghost">次級按鈕</button>
+        <button class="danger">危險操作</button>
+      </div>
+      <p class="meta" style="margin-top:18px">輔助文字（#454c54，對白底 8.1:1）</p>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

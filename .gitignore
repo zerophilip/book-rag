@@ -1,0 +1,32 @@
+# ── Python ────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+
+# ── 臨時 ──────────────────────────────────────────────────────────────
+.tmp/
+*.log
+
+# ── 打包產物 ──────────────────────────────────────────────────────────
+*.dmg
+*.spec
+installer/*.exe
+
+# ── 本機資料（唔應該入 repo） ──────────────────────────────────────────
+bookrag.db
+bookrag.db-wal
+bookrag.db-shm
+library/
+index/
+uploads/
+
+# ── macOS / Windows ───────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini

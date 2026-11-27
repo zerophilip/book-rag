@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<title>書本內容</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="page">
+  <a class="top-link" href="library.html">← 返回書庫</a>
+  <h1 id="book-title">載入中…</h1>
+  <p class="sub" id="book-meta"></p>
+
+  <div id="notice" class="notice hidden"></div>
+
+  <div id="content">
+    <h2>目錄</h2>
+    <ul class="plain" id="sections"></ul>
+
+    <details id="advanced">
+      <summary>進階（俾維護者檢查用）</summary>
+      <p class="meta">下面係每段內容嘅分法同大細，用嚟檢查有冇分錯。</p>
+      <div id="passages"></div>
+    </details>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+(function () {
+  const bookId = param('book_id');
+  const noticeEl = $('#notice');
+
+  async function load() {
+    if (!bookId) { notice(noticeEl, 'error', '冇指定書本。'); return; }
+    try {
+      const res = await call('get_book', bookId);
+      if (!res.ok) { notice(noticeEl, 'error', escapeHtml(res.error)); return; }
+      const b = res.book;
+      $('#book-title').textContent = b.title;
+      $('#book-meta').textContent = bookLine(b) + ' · ' + (b.status_label || '');
+
+      const secs = res.sections || [];
+      if (!secs.length) {
+        $('#sections').innerHTML = '<li class="meta">呢本書冇節錄內容。</li>';
+      } else {
+        $('#sections').innerHTML = secs.map(s => `
+          <li class="section-row" data-sid="${escapeHtml(s.section_id)}">
+            <div class="st">${s.ordinal}. ${escapeHtml(s.title)}</div>
+            <div class="sm">
+              ${s.page_start ? '第 ' + s.page_start + ' 頁 · ' : ''}
+              ${s.chars.toLocaleString()} 字
+              ${s.tables ? ' · ' + s.tables + ' 個表格' : ''}
+            </div>
+          </li>`).join('');
+      }
+      loadPassages();
+    } catch (err) {
+      notice(noticeEl, 'error', escapeHtml(err.message));
+    }
+  }
+
+  async function loadPassages() {
+    try {
+      const res = await call('list_passages', bookId);
+      if (!res.ok) return;
+      $('#passages').innerHTML = (res.passages || []).map(c => `
+        <div class="card">
+          <div class="meta">${escapeHtml(c.section_id)} #${c.ordinal}
+            · ${c.chars} 字 ${c.has_table ? '· 含表格' : ''}</div>
+          <div class="meta" style="white-space:pre-wrap;">${escapeHtml(c.preview)}…</div>
+        </div>`).join('') || '<p class="meta">冇內容。</p>';
+    } catch (err) { /* 進階資訊載入失敗唔阻主流程 */ }
+  }
+
+  $('#sections').addEventListener('click', async (ev) => {
+    const row = ev.target.closest('.section-row');
+    if (!row) return;
+    try {
+      const res = await call('get_section', bookId, row.dataset.sid, 1);
+      if (!res.ok) { notice(noticeEl, 'error', escapeHtml(res.error)); return; }
+      const s = res.section;
+      await dialog({
+        title: s.title,
+        icon: '',
+        body: `<p class="meta">${escapeHtml(s.citation)}
+                 ${s.truncated ? ' · 第 ' + s.part + '/' + s.parts + ' 段' : ''}</p>
+               <pre class="text">${escapeHtml(s.text)}</pre>`,
+        buttons: [{ label: '關閉', primary: true }],
+      });
+    } catch (err) {
+      notice(noticeEl, 'error', escapeHtml(err.message));
+    }
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

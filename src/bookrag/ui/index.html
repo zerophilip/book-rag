@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<title>智能書庫</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="page">
+
+  <!-- ══ 主畫面 ══════════════════════════════════════════ -->
+  <section id="screen-home">
+    <h1>智能書庫</h1>
+    <p class="sub">加入你嘅書本，之後就可以直接問書入面嘅內容。</p>
+
+    <button class="big-drop" id="btn-add">
+      <span class="plus">＋</span>
+      <span>加入書本</span>
+      <span class="hint">PDF · EPUB · MOBI · 文字檔</span>
+    </button>
+
+    <p class="sub" id="book-count" style="margin-top:22px;">書庫仲未有書。</p>
+
+    <div class="btn-row">
+      <button class="ghost" id="btn-library">查看書庫</button>
+      <button class="ghost" id="btn-connect">連接 AI 助手</button>
+      <button class="ghost" id="btn-advanced">進階</button>
+    </div>
+
+    <div id="notice" class="notice hidden"></div>
+
+    <details style="margin-top:26px;">
+      <summary>呢個程式點運作？</summary>
+      <p class="meta">
+        所有書本同資料都只會留喺你自己部電腦，唔會上傳去任何地方。<br>
+        第一次加入書本時需要上網一次（下載一個約 92MB 嘅語言模型），之後就可以完全離線使用。
+      </p>
+    </details>
+  </section>
+
+  <!-- ══ 進度畫面 ════════════════════════════════════════ -->
+  <section id="screen-progress" class="hidden">
+    <div class="progress-wrap">
+      <h1 id="prog-title">正在加入書本</h1>
+      <div class="percent" id="prog-percent">0%</div>
+      <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
+      <div class="stage" id="prog-stage">正在準備…</div>
+      <p class="meta" id="prog-eta"></p>
+      <div class="btn-row">
+        <button class="ghost" id="btn-cancel">取消</button>
+      </div>
+      <p class="meta" style="margin-top:18px;">處理期間可以繼續用其他功能，唔會影響。</p>
+    </div>
+  </section>
+
+</div>
+<script src="app.js"></script>
+<script>
+(function () {
+  const btnAdd = $('#btn-add');
+  const noticeEl = $('#notice');
+  let currentJob = null;
+
+  async function refreshStats() {
+    try {
+      const st = await call('get_stats');
+      const el = $('#book-count');
+      if (st.books > 0) {
+        el.textContent = '已經收錄 ' + st.books + ' 本書（' +
+          st.sections.toLocaleString() + ' 節 · ' +
+          st.chars.toLocaleString() + ' 字）';
+      } else {
+        el.textContent = '書庫仲未有書。撳上面個大掣加入第一本書。';
+      }
+    } catch (err) {
+      notice(noticeEl, 'error', escapeHtml(err.message));
+    }
+  }
+
+  /* ── 加入書本 ─────────────────────────────────────── */
+  btnAdd.addEventListener('click', async () => {
+    btnAdd.disabled = true;
+    try {
+      const res = await call('pick_and_add_books');
+      if (!res.ok) { notice(noticeEl, 'error', escapeHtml(res.error)); return; }
+      if (res.cancelled) return;
+      currentJob = res.job_id;
+      $('#screen-home').classList.add('hidden');
+      $('#screen-progress').classList.remove('hidden');
+      $('#prog-title').textContent = res.files.length > 1
+        ? '正在加入 ' + res.files.length + ' 本書' : '正在加入書本';
+      setProgress({ percent: 0, label: '正在準備…' });
+    } catch (err) {
+      notice(noticeEl, 'error', escapeHtml(err.message));
+    } finally {
+      btnAdd.disabled = false;
+    }
+  });
+
+  /* ── 進度（Python 主動推過嚟） ─────────────────────── */
+  function setProgress(job) {
+    const pct = Math.max(0, Math.min(100, job.percent || 0));
+    $('#prog-percent').textContent = pct + '%';
+    $('#prog-fill').style.width = pct + '%';
+    $('#prog-stage').textContent = job.label || '正在處理…';
+    const eta = job.eta_text || '';
+    $('#prog-eta').textContent = eta;
+  }
+
+  window.handleProgress = function (job) {
+    if (!job) return;
+    setProgress(job);
+    if (job.status === 'done') { onDone(job); }
+    else if (job.status === 'cancelled') { onCancelled(job); }
+    else if (job.status === 'failed') { onFailed(job); }
+  };
+
+  async function onDone(job) {
+    const r = job.result || {};
+    const books = r.books || [];
+    const failures = r.failures || [];
+    const warnings = r.warnings || [];
+
+    let body = '';
+    if (books.length === 1) {
+      body = '<p>已加入《' + escapeHtml(books[0].title) + '》，可以開始問書了。</p>';
+    } else if (books.length > 1) {
+      body = '<p>已加入 ' + books.length + ' 本書：</p><ul class="plain">' +
+        books.map(b => '<li>· ' + escapeHtml(b.title) + '</li>').join('') + '</ul>';
+    }
+    if (warnings.length) {
+      body += '<div class="notice warn">' + warnings.map(escapeHtml).join('<br>') + '</div>';
+    }
+    if (failures.length) {
+      body += '<div class="notice error"><b>有 ' + failures.length + ' 個檔案加入唔到：</b><br>' +
+        failures.map(f => '《' + escapeHtml(f.file) + '》' + escapeHtml(f.error)).join('<br>') + '</div>';
+    }
+    if (!body) body = '<p>完成。</p>';
+
+    await alertBox('完成', body, '✅');
+    backHome();
+  }
+
+  async function onFailed(job) {
+    await alertBox('加入唔到', '<div class="notice error">' +
+      escapeHtml(job.error || '唔知咩原因。') + '</div>', '⚠️');
+    backHome();
+  }
+
+  /* ⚠️ 用戶自己撳「取消」→ 中性提示，唔可以出紅色「加入唔到」（陷阱 30）。
+     以前呢度會彈「加入唔到」，嚇到用戶以為出錯 —— 但其實係佢自己取消。 */
+  function onCancelled() {
+    backHome();
+    notice(noticeEl, '', '已取消，書本冇加入。');
+  }
+
+  function backHome() {
+    currentJob = null;
+    $('#screen-progress').classList.add('hidden');
+    $('#screen-home').classList.remove('hidden');
+    $('#btn-cancel').disabled = false;
+    setProgress({ percent: 0, label: '' });
+    refreshStats();
+  }
+
+  $('#btn-cancel').addEventListener('click', async () => {
+    if (currentJob) {
+      const yes = await confirmBox('確定要取消嗎？', '<p>未完成嘅書本唔會加入。</p>', '確定取消');
+      if (!yes) return;
+      // ⚠️ 唔可以即刻 backHome() —— 咁樣用戶會以為已經停咗，
+      //    但其實解析／索引仲跑緊。要等 job 真正報 cancelled 先返去。
+      await call('cancel_job', currentJob);
+      $('#prog-stage').textContent = '正在取消…';
+      $('#prog-eta').textContent = '';
+      $('#btn-cancel').disabled = true;
+    } else {
+      backHome();
+    }
+  });
+
+  /* ── 其他按鈕 ─────────────────────────────────────── */
+  $('#btn-library').addEventListener('click', () => go('library.html'));
+
+  $('#btn-connect').addEventListener('click', async () => {
+    try {
+      const res = await call('get_mcp_guide');
+      if (!res.ok) { notice(noticeEl, 'error', escapeHtml(res.error)); return; }
+      await guideDialog(res);
+    } catch (err) {
+      notice(noticeEl, 'error', escapeHtml(err.message));
+    }
+  });
+
+  $('#btn-advanced').addEventListener('click', () => {
+    go('search.html');
+  });
+
+  refreshStats();
+})();
+</script>
+</body>
+</html>

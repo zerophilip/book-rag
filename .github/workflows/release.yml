@@ -1,0 +1,147 @@
+name: Release
+
+# 出安裝包（§13.1 / TASKS 6.5）
+#
+# ⚠️ PyInstaller **唔可以交叉編譯** → macOS 同 Windows 一定要各自跑（陷阱 18）。
+#    所以用 matrix，唔可以喺一部機出兩個平台嘅包。
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版本號（例如 1.0.0）"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            artifact: BookRAG-macos
+          - os: windows-latest
+            artifact: BookRAG-windows
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          # pip 26.x 解 sdist 有 EEXIST bug → 先單獨裝 proxy_tools
+          pip install --no-cache-dir proxy_tools || true
+          pip install --no-cache-dir -e ".[build]"
+
+      - name: Self check (imports)
+        shell: bash
+        run: |
+          python -c "
+          import importlib
+          for m in ('webview','fastembed','numpy','mcp','pymupdf','pymupdf4llm','bs4','lxml','bookrag'):
+              importlib.import_module(m)
+          print('deps ok')"
+
+      - name: Run tests
+        shell: bash
+        run: python -m pytest tests/ -q
+
+      - name: Init data dir
+        shell: bash
+        run: python -m bookrag init
+
+      - name: Build app (PyInstaller onedir)
+        shell: bash
+        run: python scripts/build_app.py --clean
+
+      - name: Verify frozen binary starts (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          # 打包後嘅 binary 要至少跑得 CLI（唔開窗口）
+          ./dist/BookRAG/BookRAG init
+          ./dist/BookRAG/BookRAG stats --json || true
+
+      - name: Verify frozen binary starts (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          ./dist/BookRAG/BookRAG.exe init
+          ./dist/BookRAG/BookRAG.exe stats --json || true
+
+      - name: Make installer (macOS dmg)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          chmod +x scripts/make_installer.sh
+          ./scripts/make_installer.sh
+
+      - name: Make installer (Windows setup.exe)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          choco install innosetup --no-progress -y || true
+          VERSION="${GITHUB_REF_NAME#v}"
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/DMyAppVersion=$VERSION" "installer/bookrag.iss"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            dist/*.dmg
+            dist/*.exe
+            dist/BookRAG/**
+          if-no-files-found: warn
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: List artifacts
+        run: find artifacts -type f | head -50
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/**/*.dmg
+            artifacts/**/*.exe
+          generate_release_notes: true
+          body: |
+            ## BookRAG 安裝
+
+            | 平台 | 檔案 | 點裝 |
+            |---|---|---|
+            | macOS | `BookRAG_*.dmg` | 雙擊 → 拖入 Applications |
+            | Windows | `BookRAG_*_setup.exe` | 雙擊 → 下一步到底 |
+
+            **用戶唔需要裝 Python。**
+
+            第一次加入書本時會下載一個約 92MB 嘅語言模型（需要上網一次），之後可以完全離線。
+
+            ### 接駁 WorkBuddy
+            1. 開 BookRAG → 撳「接駁 WorkBuddy」
+            2. 去 WorkBuddy → 連接器 → 右上角撳「信任」
+            3. 之後就可以直接問書入面嘅內容
